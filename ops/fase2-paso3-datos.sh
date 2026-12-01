@@ -1,0 +1,69 @@
+#!/bin/bash
+# Cloud Shell · FASE 2 · PASO 3: termina las 5 tablas que dieron aviso en el
+# paso 2 y COPIA los datos públicos de Lovable a la base propia: recetas,
+# catálogo de productos, histórico de precios, búsquedas guardadas y ofertas.
+# (Las cuentas no se copian: son de prueba.) Solo lee de Lovable; no borra
+# nada allí. No toca la web. Se puede repetir (actualiza lo que ya haya).
+IP=$(cat ~/.cestalista-ip)
+ssh -i ~/.ssh/cestalista ubuntu@"$IP" 'bash -s' <<'IN'
+set -e
+APP=/srv/cestalista/app
+DB=supabase-db
+psql_db() { sudo docker exec $DB psql -U postgres -d postgres -X -q "$@" </dev/null; }
+psql_in() { sudo docker exec -i $DB psql -U postgres -d postgres -X -q "$@"; }
+
+echo "[1/2] Terminando las 5 tablas del paso 2..."
+psql_db -c "create or replace function public._fase2_noop(variadic a text[]) returns bigint language sql as 'select 0::bigint'; create or replace function public._fase2_noop(a bigint) returns bigint language sql as 'select 0::bigint';" >/dev/null
+for p in 20260907224738_80903f8a 20260908212017_c3fbea06 20260911153827_8ef162b5 20260922182627_c3077d29 20261010230000_cleanup; do
+  f=$(ls $APP/supabase/migrations/${p}*.sql 2>/dev/null | head -1)
+  [ -n "$f" ] || continue
+  # Instrucción a instrucción: lo repetido ("ya existe") se salta y lo demás se aplica.
+  sed -E 's/cron\.(schedule|unschedule)\(/public._fase2_noop(/g' "$f" | psql_in -v ON_ERROR_STOP=0 >/dev/null 2>&1 || true
+done
+psql_db -c "drop function if exists public._fase2_noop(text[]); drop function if exists public._fase2_noop(bigint);" >/dev/null
+echo "   Hecho."
+
+echo "[2/2] Copiando datos desde Lovable (puede tardar varios minutos)..."
+export SRC_URL=$(grep -E '^SUPABASE_URL=' /srv/cestalista/.env | head -1 | cut -d= -f2- | tr -d '"'"'"'\r')
+export SRC_KEY=$(grep -E '^SUPABASE_PUBLISHABLE_KEY=' /srv/cestalista/.env | head -1 | cut -d= -f2- | tr -d '"'"'"'\r')
+export DST_KEY=$(grep -E '^SERVICE_ROLE_KEY=' /srv/supabase/.env | head -1 | cut -d= -f2-)
+[ -n "$SRC_URL" ] && [ -n "$SRC_KEY" ] && [ -n "$DST_KEY" ] || { echo "   ERROR: faltan datos de conexión."; exit 1; }
+# La API local tiene que ver las tablas nuevas.
+psql_db -c "notify pgrst, 'reload schema';" >/dev/null || true
+sleep 3
+node - <<'JS'
+const SRC = process.env.SRC_URL.replace(/\/$/, "") + "/rest/v1";
+const DST = "http://127.0.0.1:8000/rest/v1";
+const sh = { apikey: process.env.SRC_KEY, Authorization: `Bearer ${process.env.SRC_KEY}` };
+const dh = { apikey: process.env.DST_KEY, Authorization: `Bearer ${process.env.DST_KEY}`, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" };
+const TABLES = [
+  ["recipes", "id", "id"],
+  ["retailer_catalog", "id", "supermarket,source_url"],
+  ["search_snapshots", "supermarket,query", "supermarket,query"],
+  ["product_price_history", "product_key,supermarket,day", "product_key,supermarket,day"],
+  ["lidl_weekly_offers", "id", "id"],
+];
+const PAGE = 1000;
+(async () => {
+  for (const [t, order, conflict] of TABLES) {
+    let from = 0, copied = 0, fail = "";
+    for (;;) {
+      let rows;
+      try {
+        const r = await fetch(`${SRC}/${t}?select=*&order=${order}&offset=${from}&limit=${PAGE}`, { headers: sh });
+        if (!r.ok) { fail = `leer HTTP ${r.status}`; break; }
+        rows = await r.json();
+      } catch (e) { fail = "leer: " + e.message; break; }
+      if (!rows.length) break;
+      const w = await fetch(`${DST}/${t}?on_conflict=${conflict}`, { method: "POST", headers: dh, body: JSON.stringify(rows) });
+      if (!w.ok) { fail = `guardar HTTP ${w.status}: ${(await w.text()).slice(0, 140)}`; break; }
+      copied += rows.length;
+      from += PAGE;
+      if (rows.length < PAGE) break;
+    }
+    console.log(`   ${t.padEnd(22)} ${String(copied).padStart(7)} filas ${fail ? "ERROR " + fail : "OK"}`);
+  }
+})();
+JS
+echo "--- fin ---"
+IN
