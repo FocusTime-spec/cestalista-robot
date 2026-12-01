@@ -34,8 +34,10 @@ sleep 3
 node - <<'JS'
 const SRC = process.env.SRC_URL.replace(/\/$/, "") + "/rest/v1";
 const DST = "http://127.0.0.1:8000/rest/v1";
-const sh = { apikey: process.env.SRC_KEY, Authorization: `Bearer ${process.env.SRC_KEY}` };
-const dh = { apikey: process.env.DST_KEY, Authorization: `Bearer ${process.env.DST_KEY}`, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" };
+// Las claves nuevas de Supabase (sb_publishable_...) van SOLO en "apikey";
+// mandarlas también como Bearer da 401.
+const sh = process.env.SRC_KEY.startsWith("sb_") ? { apikey: process.env.SRC_KEY } : { apikey: process.env.SRC_KEY, Authorization: `Bearer ${process.env.SRC_KEY}` };
+const dh = { ...(process.env.DST_KEY.startsWith("sb_") ? { apikey: process.env.DST_KEY } : { apikey: process.env.DST_KEY, Authorization: `Bearer ${process.env.DST_KEY}` }), "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" };
 const TABLES = [
   ["recipes", "id", "id"],
   ["retailer_catalog", "id", "supermarket,source_url"],
