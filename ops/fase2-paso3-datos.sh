@@ -25,7 +25,10 @@ echo "   Hecho."
 
 echo "[2/2] Copiando datos desde Lovable (puede tardar varios minutos)..."
 export SRC_URL=$(grep -E '^SUPABASE_URL=' /srv/cestalista/.env | head -1 | cut -d= -f2- | tr -d '"'"'"'\r')
-export SRC_KEY=$(grep -E '^SUPABASE_PUBLISHABLE_KEY=' /srv/cestalista/.env | head -1 | cut -d= -f2- | tr -d '"'"'"'\r')
+# Varias claves posibles (la pública de la web es la que seguro funciona).
+getk() { grep -E "^$1=" /srv/cestalista/.env | head -1 | cut -d= -f2- | tr -d '"'"'"'\r'; }
+export SRC_KEYS="$(getk VITE_SUPABASE_PUBLISHABLE_KEY) $(getk SUPABASE_PUBLISHABLE_KEY) $(getk VITE_SUPABASE_ANON_KEY) $(getk SUPABASE_ANON_KEY)"
+export SRC_KEY=$(echo $SRC_KEYS | cut -d' ' -f1)
 export DST_KEY=$(grep -E '^SERVICE_ROLE_KEY=' /srv/supabase/.env | head -1 | cut -d= -f2-)
 [ -n "$SRC_URL" ] && [ -n "$SRC_KEY" ] && [ -n "$DST_KEY" ] || { echo "   ERROR: faltan datos de conexión."; exit 1; }
 # La API local tiene que ver las tablas nuevas.
@@ -46,9 +49,9 @@ const TABLES = [
 ];
 const PAGE = 1000;
 (async () => {
-  const kind = process.env.SRC_KEY.startsWith("sb_") ? "nueva (sb_)" : process.env.SRC_KEY.startsWith("eyJ") ? "antigua (JWT)" : "desconocida";
-  console.log(`   Conexión: ${new URL(SRC).host} · clave ${kind}`);
-  const tries = [{ apikey: process.env.SRC_KEY }, { apikey: process.env.SRC_KEY, Authorization: `Bearer ${process.env.SRC_KEY}` }];
+  const keys = [...new Set(process.env.SRC_KEYS.split(/\s+/).filter(Boolean))];
+  console.log(`   Conexión: ${new URL(SRC).host} · ${keys.length} clave(s) para probar`);
+  const tries = keys.flatMap((k) => [{ apikey: k }, { apikey: k, Authorization: `Bearer ${k}` }]);
   let okHdr = null, last = "";
   for (const h of tries) {
     const r = await fetch(`${SRC}/recipes?select=id&limit=1`, { headers: h });
