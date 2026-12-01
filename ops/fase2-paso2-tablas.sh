@@ -11,17 +11,19 @@ APP=/srv/cestalista/app
 DB=$(sudo docker ps --format '{{.Names}}' | grep -E '^supabase-db$' || true)
 [ -z "$DB" ] && { echo "ERROR: la base de datos propia no está en marcha. Repite el paso 1."; exit 1; }
 git -C $APP fetch -q origin main && git -C $APP reset -q --hard origin/main
-psql_db() { sudo docker exec -i $DB psql -U postgres -d postgres -X -q "$@"; }
+# OJO: sin -i (si no, docker se "come" el resto de este guion) salvo al pasar archivos.
+psql_db() { sudo docker exec $DB psql -U postgres -d postgres -X -q "$@" </dev/null; }
+psql_in() { sudo docker exec -i $DB psql -U postgres -d postgres -X -q "$@"; }
 
 echo "[1/3] Preparando..."
-psql_db -c "create or replace function public._fase2_noop(variadic a text[]) returns bigint language sql as 'select 0::bigint';" >/dev/null
+psql_db -c "create or replace function public._fase2_noop(variadic a text[]) returns bigint language sql as 'select 0::bigint';" >/dev/null || { echo "ERROR preparando la base de datos."; exit 1; }
 
 echo "[2/3] Creando tablas ($(ls $APP/supabase/migrations/*.sql | wc -l) archivos)..."
 OK=0; BAD=0; : > /tmp/fase2-errores.txt
 for f in $(ls $APP/supabase/migrations/*.sql | sort); do
   # Las tareas programadas de Lovable no se crean aquí.
   sed -E 's/cron\.(schedule|unschedule)\(/public._fase2_noop(/g' "$f" > /tmp/mig.sql
-  if OUT=$(psql_db -v ON_ERROR_STOP=1 --single-transaction < /tmp/mig.sql 2>&1); then
+  if OUT=$(psql_in -v ON_ERROR_STOP=1 --single-transaction < /tmp/mig.sql 2>&1); then
     OK=$((OK+1))
   else
     BAD=$((BAD+1))
