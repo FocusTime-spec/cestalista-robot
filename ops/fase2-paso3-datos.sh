@@ -28,6 +28,8 @@ export SRC_URL=$(grep -E '^SUPABASE_URL=' /srv/cestalista/.env | head -1 | cut -
 # Varias claves posibles (la pública de la web es la que seguro funciona).
 getk() { grep -E "^$1=" /srv/cestalista/.env | head -1 | cut -d= -f2- | tr -d '"'"'"'\r'; }
 export SRC_KEYS="$(getk VITE_SUPABASE_PUBLISHABLE_KEY) $(getk SUPABASE_PUBLISHABLE_KEY) $(getk VITE_SUPABASE_ANON_KEY) $(getk SUPABASE_ANON_KEY)"
+# y la que lleva dentro la propia web (es pública por diseño)
+export SRC_KEYS="$SRC_KEYS $(grep -ohE 'sb_publishable_[A-Za-z0-9_-]{20,}' /srv/cestalista/current/public/assets/*.js 2>/dev/null | sort -u | tr '\n' ' ')"
 export SRC_KEY=$(echo $SRC_KEYS | cut -d' ' -f1)
 export DST_KEY=$(grep -E '^SERVICE_ROLE_KEY=' /srv/supabase/.env | head -1 | cut -d= -f2-)
 [ -n "$SRC_URL" ] && [ -n "$SRC_KEY" ] && [ -n "$DST_KEY" ] || { echo "   ERROR: faltan datos de conexión."; exit 1; }
