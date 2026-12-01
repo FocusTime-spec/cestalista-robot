@@ -34,9 +34,8 @@ sleep 3
 node - <<'JS'
 const SRC = process.env.SRC_URL.replace(/\/$/, "") + "/rest/v1";
 const DST = "http://127.0.0.1:8000/rest/v1";
-// Las claves nuevas de Supabase (sb_publishable_...) van SOLO en "apikey";
-// mandarlas también como Bearer da 401.
-const sh = process.env.SRC_KEY.startsWith("sb_") ? { apikey: process.env.SRC_KEY } : { apikey: process.env.SRC_KEY, Authorization: `Bearer ${process.env.SRC_KEY}` };
+// Se prueba la forma de mandar la clave que acepte Lovable (nueva o antigua).
+let sh = { apikey: process.env.SRC_KEY };
 const dh = { ...(process.env.DST_KEY.startsWith("sb_") ? { apikey: process.env.DST_KEY } : { apikey: process.env.DST_KEY, Authorization: `Bearer ${process.env.DST_KEY}` }), "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" };
 const TABLES = [
   ["recipes", "id", "id"],
@@ -47,6 +46,17 @@ const TABLES = [
 ];
 const PAGE = 1000;
 (async () => {
+  const kind = process.env.SRC_KEY.startsWith("sb_") ? "nueva (sb_)" : process.env.SRC_KEY.startsWith("eyJ") ? "antigua (JWT)" : "desconocida";
+  console.log(`   Conexión: ${new URL(SRC).host} · clave ${kind}`);
+  const tries = [{ apikey: process.env.SRC_KEY }, { apikey: process.env.SRC_KEY, Authorization: `Bearer ${process.env.SRC_KEY}` }];
+  let okHdr = null, last = "";
+  for (const h of tries) {
+    const r = await fetch(`${SRC}/recipes?select=id&limit=1`, { headers: h });
+    if (r.ok) { okHdr = h; break; }
+    last = `HTTP ${r.status}: ${(await r.text()).slice(0, 160)}`;
+  }
+  if (!okHdr) { console.log(`   ERROR leyendo de Lovable · ${last}`); return; }
+  sh = okHdr;
   for (const [t, order, conflict] of TABLES) {
     let from = 0, copied = 0, fail = "";
     for (;;) {
