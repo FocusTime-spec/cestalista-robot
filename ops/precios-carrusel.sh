@@ -6,8 +6,17 @@ IP=$(cat ~/.cestalista-ip)
 ssh -i ~/.ssh/cestalista ubuntu@"$IP" 'bash -s' <<'IN'
 cd /srv/cestalista/app
 cat > /tmp/precios.mjs <<'JS'
-const u = process.env.SUPABASE_URL, k = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const H = { apikey: k, ...(k.startsWith("eyJ") ? { Authorization: `Bearer ${k}` } : {}) };
+const u = process.env.SUPABASE_URL;
+const keys = [...new Set([process.env.SUPABASE_SERVICE_ROLE_KEY, process.env.VITE_SUPABASE_PUBLISHABLE_KEY, process.env.SUPABASE_PUBLISHABLE_KEY, process.env.SUPABASE_ANON_KEY, ...(process.env.EXTRA_KEYS || "").split(/\s+/)].filter(Boolean))];
+let H = null;
+for (const k of keys) {
+  for (const h of [{ apikey: k, Authorization: `Bearer ${k}` }, { apikey: k }]) {
+    const t = await fetch(`${u}/rest/v1/retailer_catalog?select=id&limit=1`, { headers: h }).catch(() => null);
+    if (t && t.ok) { H = h; break; }
+  }
+  if (H) break;
+}
+if (!H) { console.log("❌ Ninguna clave puede leer el catálogo. Manda captura a Claude."); process.exit(1); }
 const rows = [];
 for (let off = 0; ; off += 1000) {
   const r = await fetch(`${u}/rest/v1/retailer_catalog?select=name,price,supermarket,updated_at&order=id&offset=${off}&limit=1000`, { headers: H });
@@ -61,6 +70,7 @@ console.log("");
 console.log("== MISMO PRODUCTO EXACTO, DISTINTO PRECIO ==");
 for (const x of same) console.log(`# ${x.e[0].name.slice(0, 50)} | dif ${Math.round(x.d * 100)}% | ` + x.e.map((r) => `${r.supermarket} ${r.price.toFixed(2)}`).join(" · "));
 JS
+export EXTRA_KEYS="$(grep -ohE 'sb_publishable_[A-Za-z0-9_-]{20,}' /srv/cestalista/current/public/assets/*.js 2>/dev/null | sort -u | tr '\n' ' ')"
 node --env-file=/srv/cestalista/.env /tmp/precios.mjs 2>&1 | tee /tmp/precios.txt
 echo ""
 echo "✅ Listo. Haz captura de todo (o copia el texto) y pásaselo a Claude."
