@@ -5,7 +5,7 @@ IP=$(cat ~/.cestalista-ip)
 ssh -i ~/.ssh/cestalista ubuntu@"$IP" 'bash -s' <<'IN'
 D=/srv/cestalista/oficina
 F=$D/contenido.json
-OWNER=$(stat -c %U /srv/cestalista/app 2>/dev/null || echo ubuntu)
+OWNER=$(stat -c %U /srv/cestalista/oficina 2>/dev/null || stat -c %U /srv/cestalista/app 2>/dev/null || echo ubuntu)
 sudo mkdir -p $D
 sudo test -f $F || echo '{"posts":[]}' | sudo tee $F >/dev/null
 sudo cp $F /tmp/cont.json && sudo chmod 644 /tmp/cont.json
