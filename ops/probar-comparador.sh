@@ -49,7 +49,7 @@ for (const x of rows.filter((x) => !x.ok || x.n === 0)) console.log(` - ${x.st}:
 console.log("\nRESULTADOS POCO RELEVANTES (top 3 no contiene la palabra):");
 for (const x of rows.filter((x) => x.rel !== null && x.rel < 0.67)) console.log(` - ${x.st}: "${x.q}" (${Math.round(x.rel*100)}%)`);
 console.log("\nPRECIO MÁS BAJO DE CADA PRODUCTO (comprobación de cordura):");
-for (const [q] of Q) { const r = rows.filter((x) => x.q === q && isFinite(x.cheap)); console.log(` - ${pad(q,18)} ${r.map((x) => x.st.slice(0,4)+" "+x.cheap.toFixed(2)).join(" · ")}`); }
+for (const [q] of Q) { const r = rows.filter((x) => x.q === q && typeof x.cheap === "number" && isFinite(x.cheap)); console.log(` - ${pad(q,18)} ${r.map((x) => x.st.slice(0,4)+" "+x.cheap.toFixed(2)).join(" · ")}`); }
 JS
 node --env-file=/srv/cestalista/.env "$D/p.mjs" 2>&1
 rm -rf "$D"
