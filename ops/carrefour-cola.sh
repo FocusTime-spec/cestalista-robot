@@ -14,7 +14,7 @@ done
 printf "   en catálogo: "; q retailer_catalog "[[\"select\",[\"id\",{\"count\":\"exact\",\"head\":true}]],[\"eq\",[\"supermarket\",\"Carrefour\"]]]" | grep -o '"count":[0-9null]*'
 echo "== Mapas del sitio de Carrefour"
 q retailer_crawl_queue '[["select",["url,status,processed_at,last_error"]],["eq",["supermarket","Carrefour"]],["eq",["kind","sitemap"]],["order",["processed_at",{"ascending":false}]],["limit",[12]]]' | tr '{' '\n' | grep -o '"url":"[^"]*"\|"status":"[^"]*"\|"processed_at":"[^"]\{16\}' | paste - - - | cut -c1-170 | sed 's/^/   /'
-echo "== Fichas con 'pechuga' y 'pollo' en la dirección"
-q retailer_crawl_queue '[["select",["url,status,last_error"]],["eq",["supermarket","Carrefour"]],["ilike",["url","%pechuga%pollo%"]],["limit",[10]]]' | tr '{' '\n' | grep -o '"url":"[^"]*"\|"status":"[^"]*"\|"last_error":[^,]*' | paste - - - | cut -c1-200 | sed 's/^/   /'
+echo "== Últimas 6 fichas de Carrefour con error"
+q retailer_crawl_queue '[["select",["url,last_error"]],["eq",["supermarket","Carrefour"]],["eq",["kind","product"]],["eq",["status","error"]],["order",["processed_at",{"ascending":false}]],["limit",[6]]]' | tr '{' '\n' | grep -o '"url":"[^"]*"\|"last_error":"[^"]\{0,90\}' | paste - - | cut -c1-220 | sed 's/^/   /'
 echo ""; echo "✅ Listo (no se ha cambiado nada). Captura y pásasela a Claude."
 IN
