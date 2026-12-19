@@ -12,10 +12,12 @@ if [ ! -f $P/.clave-web ]; then openssl rand -hex 5 > $P/.clave-web; chmod 600 $
 PW=$(cat $P/.clave-web); H=$(caddy hash-password --plaintext "$PW")
 echo "[2/4] Protegiendo prueba.cestalista.com..."
 sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.antes-clave
-sudo python3 - "$H" <<'PY'
+# Caddy antiguo usa "basicauth"; desde la 2.8 se llama "basic_auth".
+D=basicauth; caddy version 2>/dev/null | grep -qE "^v2\.(8|9|[1-9][0-9])" && D=basic_auth
+sudo python3 - "$H" "$D" <<'PY'
 import re,sys
-p='/etc/caddy/Caddyfile'; s=open(p).read(); h=sys.argv[1]
-blk="prueba.cestalista.com {\n\tbasic_auth {\n\t\tcristina "+h+"\n\t}\n\treverse_proxy 127.0.0.1:3100\n}"
+p='/etc/caddy/Caddyfile'; s=open(p).read(); h=sys.argv[1]; d=sys.argv[2]
+blk="prueba.cestalista.com {\n\t"+d+" {\n\t\tcristina "+h+"\n\t}\n\treverse_proxy 127.0.0.1:3100\n}"
 s=re.sub(r"prueba\.cestalista\.com \{.*?\n\}", lambda m: blk, s, count=1, flags=re.S)
 open(p,'w').write(s)
 PY
