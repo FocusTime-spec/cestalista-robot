@@ -32,6 +32,7 @@ setv VITE_SUPABASE_PUBLISHABLE_KEY "$ANON"
 setv VITE_OWN_BACKEND 1
 setv SUPABASE_URL http://127.0.0.1:8000
 setv SUPABASE_PUBLISHABLE_KEY "$ANON"
+setv PRELAUNCH 0   # la copia va con contraseña; sin lista de espera
 setv SUPABASE_SERVICE_ROLE_KEY "$SRV"
 setv ADMIN_BRIDGE_LOCAL 1
 chmod 600 $P/.env
