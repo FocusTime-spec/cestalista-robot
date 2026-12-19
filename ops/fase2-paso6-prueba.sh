@@ -78,10 +78,12 @@ fi
 echo "[6/6] Comprobando..."
 sleep 6
 for p in / /comparador /pro /api/public/recipes; do printf "   %-22s %s\n" "$p" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 http://127.0.0.1:3100$p)"; done
-MYIP=$(curl -s --max-time 5 https://api.ipify.org || true)
+# 19/12: la IP de entrada es la de cestalista.com (la de salida, ipify, es otra),
+# y el comodín *.cestalista.com de Porkbun responde aunque no exista "prueba".
+MYIP=$(getent hosts cestalista.com | awk '{print $1}' | head -1)
 DNS=$(getent hosts prueba.cestalista.com | awk '{print $1}' | head -1)
 echo ""
-if [ -n "$DNS" ]; then
+if [ -n "$DNS" ] && [ "$DNS" = "$MYIP" ]; then
   echo "   prueba.cestalista.com ya apunta a $DNS ✅ (abre https://prueba.cestalista.com en el navegador)"
 else
   echo "   FALTA un paso tuyo en Porkbun: añade un registro"
