@@ -2,7 +2,7 @@
 # Cloud Shell · FASE 2 · PASO 7: correos propios con el servicio de correo de
 # Oracle (la misma cuenta). Hace solo, con la consola de Oracle (oci):
 #  1) da de alta cestalista.com y la firma DKIM,
-#  2) da de alta el remitente no-responder@cestalista.com,
+#  2) da de alta el remitente hola@cestalista.com,
 #  3) crea la contraseña de envío (SMTP) y la guarda DIRECTAMENTE en el
 #     servidor (no se enseña en pantalla),
 #  4) configura los correos de la cuenta en español y reinicia el servicio.
@@ -10,7 +10,7 @@
 set -e
 T="${OCI_TENANCY:?no encuentro la cuenta de Oracle (OCI_TENANCY)}"
 U="${OCI_CS_USER_OCID:?no encuentro tu usuario de Oracle}"
-R=eu-madrid-1; DOM=cestalista.com; FROM=no-responder@cestalista.com
+R=eu-madrid-1; DOM=cestalista.com; FROM=hola@cestalista.com
 SEL=cestalista-202612
 O() { oci --region $R "$@"; }
 echo "[1/5] Dominio $DOM en el servicio de correo..."
@@ -60,7 +60,7 @@ S=/srv/supabase; C=$S/docker-compose.yml
 setv() { if sudo grep -qE "^$1=" $S/.env; then sudo sed -i "s|^$1=.*|$1=$2|" $S/.env; else echo "$1=$2" | sudo tee -a $S/.env >/dev/null; fi; }
 setv SMTP_HOST smtp.email.eu-madrid-1.oci.oraclecloud.com
 setv SMTP_PORT 587
-setv SMTP_ADMIN_EMAIL no-responder@cestalista.com
+setv SMTP_ADMIN_EMAIL hola@cestalista.com
 setv SMTP_SENDER_NAME CestaLista
 setv ENABLE_EMAIL_AUTOCONFIRM false
 sudo cp $C $C.bak-correos
