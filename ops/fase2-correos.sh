@@ -36,7 +36,9 @@ if [ -z "$S" ] || [ "$S" = "null" ]; then O email sender create --compartment-id
 echo "   listo"
 echo "[4/5] Contraseña de envío (se guarda en el servidor, no se enseña)..."
 IP=$(cat ~/.cestalista-ip)
-HAS=$(ssh -n -i ~/.ssh/cestalista ubuntu@"$IP" "sudo grep -cE '^SMTP_PASS=.{8,}' /srv/supabase/.env || true")
+# Solo cuenta como guardada si el usuario es de Oracle (la plantilla de
+# Supabase trae unos de mentira: fake_mail_user / fake_mail_password).
+HAS=$(ssh -n -i ~/.ssh/cestalista ubuntu@"$IP" "sudo grep -cE '^SMTP_USER=ocid1\\.' /srv/supabase/.env || true")
 if [ "${HAS:-0}" -ge 1 ]; then
   echo "   ya había una guardada; no creo otra"
 else
@@ -97,7 +99,8 @@ echo "======================================================"
 echo " AHORA EN PORKBUN (Add Record) pon estas 2 cosas:"
 echo ""
 echo " 1) Tipo CNAME"
-echo "    Host:   ${DK_NAME%.cestalista.com}"
+H=${DK_NAME%.}; H=${H%.cestalista.com}
+echo "    Host:   $H"
 echo "    Answer: $DK_VAL"
 echo ""
 echo " 2) En la línea TXT que ya tienes de cestalista.com con"
