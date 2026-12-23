@@ -29,9 +29,9 @@ try {
   if (!off) throw new Error("No encuentro la oferta 'default'");
   const pkgs = await all(`${P}/offerings/${off.id}/packages?limit=50`);
   const WANT = [
-    ["max", "Ahorrador Max Mensual", 4],
-    ["ahorrador", "Ahorrador Mensual", 5],
-    ["minimo", "Ahorrador Mínimo Mensual", 6],
+    ["max", "Ahorrador Max mes 2026", 4],
+    ["ahorrador", "Ahorrador mes 2026", 5],
+    ["minimo", "Ahorrador Mínimo mes 2026", 6],
   ];
   for (const [tier, name, pos] of WANT) {
     const ysid = `com.cestalista.app.${tier}.yearly`, msid = `com.cestalista.app.${tier}.monthly`;
