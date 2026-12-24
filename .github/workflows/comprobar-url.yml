@@ -14,6 +14,6 @@ jobs:
       - run: |
           for p in ${{ inputs.rutas }}; do
             for h in cestalista.com www.cestalista.com; do
-              echo "$h$p → $(curl -s -o /tmp/b -w '%{http_code}' -A 'Mozilla/5.0 (iPhone) Safari/604.1' -H 'Accept: text/html' "https://$h$p") $(grep -o '<title>[^<]*' /tmp/b | head -1)"
+              echo "$h$p → $(curl -s -o /tmp/b -w '%{http_code}' -A 'Mozilla/5.0 (iPhone) Safari/604.1' -H 'Accept: text/html' "https://$h$p") $(grep -o '<title>[^<]*' /tmp/b | head -1) $(head -c 60 /tmp/b | tr -d '\n' | grep -o '^{.*' )"
             done
           done
