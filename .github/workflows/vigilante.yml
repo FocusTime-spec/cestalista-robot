@@ -1,49 +1,30 @@
 name: Vigilante cestalista.com
-# Cada 15 minutos comprueba que cestalista.com responde. Si falla dos veces
-# seguidas (con 1 minuto entre medias), abre un aviso en GitHub (te llega por
-# correo). Cuando vuelve a funcionar, cierra el aviso (también te llega).
+# 24/12/2026: cada ejecución vigila la web cada 5 minutos durante ~55 min y se
+# vuelve a lanzar cada hora, para cubrir el día entero (GitHub retrasa mucho
+# las tareas cortas programadas). Si falla 2 veces seguidas: aviso en GitHub y
+# notificación push a la app CestaLista del iPhone (ops/vigilante/vigilar.py).
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "7 * * * *"
   workflow_dispatch:
+    inputs:
+      prueba_push:
+        description: "Mandar solo una notificación de prueba"
+        type: boolean
+        default: false
 permissions:
   issues: write
+  contents: read
 concurrency: { group: vigilante, cancel-in-progress: false }
 jobs:
-  comprobar:
+  vigilar:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 62
     steps:
-      - id: web
-        run: |
-          check() {
-            a=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://cestalista.com/proximamente)
-            b=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "https://cestalista.com/api/public/recipes")
-            # 24/12/2026: también el buscador de precios y la base de datos propia
-            n=$(curl -s --max-time 40 "https://cestalista.com/api/public/mercadona?q=leche" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(len(d.get("results",[])))' 2>/dev/null || echo 0)
-            c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://cestalista.com/db/auth/v1/health")
-            echo "web=$a recetas=$b buscador=$n basedatos=$c"
-            [ "$a" = "200" ] && [ "$b" = "200" ] && [ "${n:-0}" -gt 0 ] && [ "$c" != "000" ] && [ "${c:0:1}" != "5" ]
-          }
-          if check; then echo "ok=1" >> $GITHUB_OUTPUT; exit 0; fi
-          sleep 60
-          if check; then echo "ok=1" >> $GITHUB_OUTPUT; else echo "ok=0" >> $GITHUB_OUTPUT; fi
-      - uses: actions/github-script@v7
+      - uses: actions/checkout@v4
+      - run: pip install --quiet pyjwt cryptography "httpx[http2]"
+      - run: python3 ops/vigilante/vigilar.py
         env:
-          OK: ${{ steps.web.outputs.ok }}
-        with:
-          script: |
-            const titulo = "🔴 cestalista.com no responde";
-            const { data: abiertos } = await github.rest.issues.listForRepo({ owner: context.repo.owner, repo: context.repo.repo, state: "open", labels: "caida" });
-            const hora = new Date().toLocaleString("es-ES", { timeZone: "Europe/Madrid" });
-            if (process.env.OK !== "1") {
-              if (abiertos.length === 0) {
-                await github.rest.issues.create({ owner: context.repo.owner, repo: context.repo.repo, title: titulo, labels: ["caida"],
-                  body: `Desde las ${hora} (hora de España) cestalista.com no responde bien (la web, el buscador de precios o la base de datos).\n\nAvisa a Claude. Las copias de seguridad diarias están en el servidor y en el almacén de Oracle «cestalista-copias».` });
-              }
-            } else {
-              for (const i of abiertos) {
-                await github.rest.issues.createComment({ owner: context.repo.owner, repo: context.repo.repo, issue_number: i.number, body: `✅ Vuelve a funcionar (${hora}).` });
-                await github.rest.issues.update({ owner: context.repo.owner, repo: context.repo.repo, issue_number: i.number, state: "closed" });
-              }
-            }
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALERTA_PUSH: ${{ secrets.ALERTA_PUSH }}
+          PRUEBA_PUSH: ${{ inputs.prueba_push && '1' || '0' }}
