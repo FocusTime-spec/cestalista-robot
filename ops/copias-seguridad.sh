@@ -82,7 +82,7 @@ echo "   ✅ Copia diaria programada a las 4:20."
 echo " [3/3] Primera copia ahora (puede tardar un poco)…"
 sudo /srv/cestalista/copia.sh
 echo "   $(sudo tail -n 1 /var/log/cestalista-copia.log)"
-F=$(ls -1t /srv/copias/cestalista-*.tar.gz | head -1)
+F=$(sudo ls -1t /srv/copias/cestalista-*.tar.gz | head -1)
 X=$(mktemp -d); sudo tar -xzf $F -C $X ./basedatos.dump ./precios.db 2>/dev/null
 n=$(sudo docker exec -i supabase-db pg_restore -l < $X/basedatos.dump 2>/dev/null | grep -c "TABLE DATA" || true)
 u=$(sudo docker exec -i supabase-db pg_restore -l < $X/basedatos.dump 2>/dev/null | grep -c "TABLE DATA auth users" || true)
