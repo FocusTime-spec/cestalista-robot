@@ -58,6 +58,7 @@ def push(titulo, cuerpo):
         pem = base64.b64decode(cfg["key_b64"]).decode()
         tok = jwt.encode({"iss": cfg["team"], "iat": int(time.time())}, pem, algorithm="ES256", headers={"kid": cfg["kid"]})
         body = {"aps": {"alert": {"title": titulo, "body": cuerpo}, "sound": "default", "interruption-level": "time-sensitive"}, "url": "/oficina"}
+        print("Aparatos en el secreto:", len(cfg.get("tokens", [])), flush=True)
         with httpx.Client(http2=True, timeout=20) as cli:
             for t in cfg["tokens"]:
                 r = cli.post(f"https://api.push.apple.com/3/device/{t}", json=body, headers={
