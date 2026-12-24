@@ -1,0 +1,19 @@
+name: Comprobar direcciones de cestalista.com
+# Herramienta para Claude: dice qué responde la web en las direcciones dadas.
+on:
+  workflow_dispatch:
+    inputs:
+      rutas:
+        description: "Rutas separadas por espacios"
+        default: "/auth/app /proximamente"
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: |
+          for p in ${{ inputs.rutas }}; do
+            for h in cestalista.com www.cestalista.com; do
+              echo "$h$p → $(curl -s -o /tmp/b -w '%{http_code}' -A 'Mozilla/5.0 (iPhone) Safari/604.1' -H 'Accept: text/html' "https://$h$p") $(grep -o '<title>[^<]*' /tmp/b | head -1)"
+            done
+          done
