@@ -74,6 +74,7 @@ hora = lambda: datetime.now(ZoneInfo("Europe/Madrid")).strftime("%H:%M")
 inicio = time.time(); fallos = 0
 caido = len(abiertos()) > 0
 if os.environ.get("PRUEBA_PUSH") == "1":
+    print("Prueba de push: secreto presente =", bool(os.environ.get("ALERTA_PUSH", "").strip()), flush=True)
     push("🧪 Prueba del vigilante", "Si ves esto, el aviso de caída de la web te llegará al móvil.")
     raise SystemExit
 while True:
