@@ -22,7 +22,7 @@ n=$(sudo grep -ciE "lovable" $E); info "líneas del .env que mencionan Lovable: 
 c=$(sudo grep -rIl "lovable.app" /etc/systemd/system/cestalista* /srv/cestalista/*.sh /etc/caddy 2>/dev/null | tr '\n' ' '); [ -z "$c" ] && ok "Ninguna tarea ni Caddy llama a Lovable" || bad "Llaman a Lovable: $c"
 echo " IA DE CALORÍAS / RECETAS (prueba real con Anthropic, sin gastar casi nada)"
 K=$(sudo grep -E "^ANTHROPIC_API_KEY=" $E | head -1 | cut -d= -f2- | tr -d '"'"'"'\r')
-r=$(curl -s -m 30 -o /dev/null -w '%{http_code}' https://api.anthropic.com/v1/messages -H "x-api-key: $K" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" -d '{"model":"claude-haiku-4-5","max_tokens":5,"messages":[{"role":"user","content":"hola"}]}')
-[ "$r" = 200 ] && ok "La clave de Anthropic funciona" || info "Anthropic respondió $r (si es 404 es solo el nombre del modelo de la prueba)"
+r=$(curl -s -m 30 -o /dev/null -w '%{http_code}' https://api.anthropic.com/v1/messages -H "x-api-key: $K" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" -d '{"model":"claude-haiku-4-5-20251001","max_tokens":5,"messages":[{"role":"user","content":"hola"}]}')
+[ "$r" = 200 ] && ok "La clave de Anthropic funciona" || info "Anthropic respondió $r"
 IN
 echo ""; echo "✅ Listo. Captura y pásasela a Claude."
