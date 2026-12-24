@@ -19,8 +19,11 @@ jobs:
           check() {
             a=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://cestalista.com/proximamente)
             b=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "https://cestalista.com/api/public/recipes")
-            echo "web=$a api=$b"
-            [ "$a" = "200" ] && [ "$b" = "200" ]
+            # 24/12/2026: también el buscador de precios y la base de datos propia
+            n=$(curl -s --max-time 40 "https://cestalista.com/api/public/mercadona?q=leche" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(len(d.get("results",[])))' 2>/dev/null || echo 0)
+            c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://cestalista.com/db/auth/v1/health")
+            echo "web=$a recetas=$b buscador=$n basedatos=$c"
+            [ "$a" = "200" ] && [ "$b" = "200" ] && [ "${n:-0}" -gt 0 ] && [ "$c" != "000" ] && [ "${c:0:1}" != "5" ]
           }
           if check; then echo "ok=1" >> $GITHUB_OUTPUT; exit 0; fi
           sleep 60
