@@ -39,7 +39,7 @@ jobs:
             if (process.env.OK !== "1") {
               if (abiertos.length === 0) {
                 await github.rest.issues.create({ owner: context.repo.owner, repo: context.repo.repo, title: titulo, labels: ["caida"],
-                  body: `Desde las ${hora} (hora de España) cestalista.com no responde bien.\n\nAvisa a Claude. Si corre prisa, plan B: en Porkbun vuelve a poner\n- A cestalista.com → 216.198.79.1\n- CNAME www → f4ab342c9416dc55.vercel-dns-017.com.` });
+                  body: `Desde las ${hora} (hora de España) cestalista.com no responde bien (la web, el buscador de precios o la base de datos).\n\nAvisa a Claude. Las copias de seguridad diarias están en el servidor y en el almacén de Oracle «cestalista-copias».` });
               }
             } else {
               for (const i of abiertos) {
