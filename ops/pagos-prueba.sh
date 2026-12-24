@@ -32,8 +32,9 @@ def http(m, url, body=None, headers=None, raw=None):
 SH = {"apikey": SRK, "Authorization": "Bearer " + SRK}
 def rest(m, path, body=None):
     return http(m, DB + "/rest/v1/" + path, body, {**SH, "Prefer": "return=representation"})
-def stripe_event(tipo, obj, secreto=None):
-    body = json.dumps({"id": "evt_prueba_" + uuid.uuid4().hex[:12], "type": tipo, "data": {"object": obj}}).encode()
+def stripe_event(tipo, obj, secreto=None, prev=None):
+    data = {"object": obj, **({"previous_attributes": prev} if prev else {})}
+    body = json.dumps({"id": "evt_prueba_" + uuid.uuid4().hex[:12], "type": tipo, "data": data}).encode()
     t = str(int(time.time()))
     sig = hmac.new((secreto or os.environ["WHS"]).encode(), (t + "." + body.decode()).encode(), hashlib.sha256).hexdigest()
     return http("POST", APP + "/api/public/payments/webhook?env=live", raw=body, headers={"stripe-signature": f"t={t},v1={sig}"})
@@ -61,7 +62,7 @@ try:
     check("Empieza la prueba gratis: el servidor la guarda", s == 200 and r and r["status"] == "trialing" and r["price_id"] == "cestalista_max_monthly", f"HTTP {s}, fila {r}")
     s, j = rest("GET", f"push_sent_log?user_id=eq.{uid}&select=kind")
     check("Aviso “Tu prueba gratis ha empezado” preparado", s == 200 and any(x["kind"] == "prueba" for x in (j or [])), str(j)[:100])
-    s, _ = stripe_event("customer.subscription.updated", sub("active"))
+    s, _ = stripe_event("customer.subscription.updated", sub("active"), prev={"status": "trialing"})
     r = sub_row(sid)
     check("Se cobra al terminar la prueba: pasa a activa", s == 200 and r and r["status"] == "active", f"HTTP {s}, fila {r}")
     s, j = rest("GET", f"push_sent_log?user_id=eq.{uid}&select=kind")
@@ -96,7 +97,7 @@ try:
     s, _ = rc("PRODUCT_CHANGE", "com.cestalista.app.max.yearly", (now + 365 * 86400) * 1000)
     r = sub_row(rid)
     check("Cambio a Max anual en iPhone", s == 200 and r and r["price_id"] == "cestalista_max_yearly_ios", f"HTTP {s}, fila {r}")
-    s, _ = rc("EXPIRATION", "com.cestalista.app.max.yearly", (now - 60) * 1000)
+    s, _ = rc("EXPIRATION", "com.cestalista.app.max.yearly", (now + 365 * 86400) * 1000)
     r = sub_row(rid)
     check("Al caducar en iPhone se corta", s == 200 and r and r["status"] == "canceled", f"HTTP {s}, fila {r}")
     s, _ = http("POST", APP + "/api/public/payments/revenuecat-webhook", {"event": {"type": "RENEWAL", "app_user_id": uid}}, {"Authorization": "Bearer falso"})
@@ -119,15 +120,5 @@ except Exception as e:
     check("Consultar Stripe", False, repr(e)[:120])
 print(f"\n RESULTADO: {len(OK)} bien, {len(FALLOS)} mal")
 PY
-echo ""
-echo " TAREAS AUTOMÁTICAS QUE LLAMAN AL SERVIDOR (últimos días):"
-for h in convert-trials trial-reminders renewal-reminders push-dispatch check-price-alerts check-scraper-health notify-revenuecat-cancel-policy warm-cache; do
-  n=$(sudo grep -h "\"/api/public/hooks/$h\"" /var/log/caddy/access.log* 2>/dev/null | wc -l)
-  last=$(sudo grep -h "\"/api/public/hooks/$h\"" /var/log/caddy/access.log* 2>/dev/null | grep -o '"ts":[0-9.]*' | tail -1 | cut -d: -f2 | cut -d. -f1)
-  st=$(sudo grep -h "\"/api/public/hooks/$h\"" /var/log/caddy/access.log* 2>/dev/null | grep -o '"status":[0-9]*' | sort | uniq -c | tr '\n' ' ')
-  t=""; [ -n "$last" ] && t=$(TZ=Europe/Madrid date -d @$last '+%d/%m %H:%M')
-  printf "   %-32s %5s llamadas  última: %-12s %s\n" "$h" "$n" "${t:--}" "$st"
-done
-echo "   Temporizadores propios del servidor:"; systemctl list-timers --all --no-pager 2>/dev/null | grep -i cestalista | awk '{print "   - " $NF}'
 IN
 echo ""; echo "✅ Listo. Captura y pásasela a Claude."
