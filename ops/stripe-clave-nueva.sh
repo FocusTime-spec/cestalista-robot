@@ -5,8 +5,10 @@
 # La clave se escribe aquí y no se enseña.
 IP=$(cat ~/.cestalista-ip)
 read -r -s -p "Pega la clave secreta NUEVA de Stripe (empieza por sk_live_; no se verá) y pulsa Enter: " K </dev/tty; echo
-K=$(printf '%s' "$K" | tr -d ' \r\n')
+# Solo letras, números y guion bajo (quita espacios o caracteres invisibles que mete Gmail al copiar).
+K=$(printf '%s' "$K" | LC_ALL=C tr -cd 'A-Za-z0-9_')
 [[ "$K" == sk_live_* ]] || { echo "❌ No empieza por sk_live_. Vuelve a ejecutarlo."; exit 1; }
+echo "   Clave leída: ${#K} caracteres, termina en …${K: -4} (compáralo con Stripe)"
 { printf '%s\n' "$K"; cat <<'IN'
 set -e
 E=/srv/cestalista/.env
